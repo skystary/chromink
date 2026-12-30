@@ -1,10 +1,8 @@
-use crate::color::{Color, ColorSpace};
 use crate::context::{Context, path_as_rect};
 use crate::device::Device;
-use crate::util::{BezPathExt, Float32Ext};
-use crate::{FillRule, Paint, PathDrawMode, StrokeProps};
+use crate::util::{BezPathExt, Float32Ext, x_y_advances};
+use crate::{DrawMode, FillRule, StrokeProps};
 use kurbo::{BezPath, Cap, Join, PathEl};
-use smallvec::smallvec;
 
 pub(crate) fn fill_path<'a>(
     context: &mut Context<'a>,
@@ -12,14 +10,12 @@ pub(crate) fn fill_path<'a>(
     fill_rule: FillRule,
 ) {
     fill_path_impl(context, device, fill_rule, None);
-
-    context.path_mut().truncate(0);
+    end_path(context, device);
 }
 
 pub(crate) fn stroke_path<'a>(context: &mut Context<'a>, device: &mut impl Device<'a>) {
     stroke_path_impl(context, device, None);
-
-    context.path_mut().truncate(0);
+    end_path(context, device);
 }
 
 pub(crate) fn fill_stroke_path<'a>(
@@ -29,6 +25,16 @@ pub(crate) fn fill_stroke_path<'a>(
 ) {
     fill_path_impl(context, device, fill_rule, None);
     stroke_path_impl(context, device, None);
+    end_path(context, device);
+}
+
+pub(crate) fn end_path<'a>(context: &mut Context<'a>, device: &mut impl Device<'a>) {
+    if let Some(clip) = context.clip_mut().take()
+        && !context.path().elements().is_empty()
+    {
+        let clip_path = context.ctm() * context.path().clone();
+        context.push_clip_path(clip_path, clip, device);
+    }
 
     context.path_mut().truncate(0);
 }
@@ -54,26 +60,22 @@ pub(crate) fn fill_path_impl<'a>(
         return;
     }
 
-    let base_transform = context.get().ctm;
-
-    let paint = get_paint(context, false);
-    device.set_soft_mask(context.get().graphics_state.soft_mask.clone());
-    device.set_blend_mode(context.get().graphics_state.blend_mode);
+    let props = context.draw_props(false);
 
     let mut draw = |path: &BezPath| {
         // pdf.js issue 4260: Replace zero-sized paths with a small stroke instead.
         let bbox = path.fast_bounding_box();
-
+        let (x_advance, y_advance) = x_y_advances(&props.transform);
         match (
-            (bbox.width() as f32).is_nearly_zero(),
-            (bbox.height() as f32).is_nearly_zero(),
+            ((bbox.width() * x_advance.length()) as f32).is_nearly_zero(),
+            ((bbox.height() * y_advance.length()) as f32).is_nearly_zero(),
         ) {
             (false, false) => {
-                let draw_mode = PathDrawMode::Fill(fill_rule);
+                let draw_mode = DrawMode::Fill(fill_rule);
                 if let Some(rect) = path_as_rect(path) {
-                    device.draw_rect(&rect, base_transform, &paint, &draw_mode);
+                    device.draw_rect(&rect, props.clone(), &draw_mode);
                 } else {
-                    device.draw_path(path, base_transform, &paint, &draw_mode);
+                    device.draw_path(path, props.clone(), &draw_mode);
                 }
             }
             _ => {
@@ -81,20 +83,15 @@ pub(crate) fn fill_path_impl<'a>(
                 path.move_to((bbox.x0, bbox.y0));
                 path.line_to((bbox.x1, bbox.y1));
 
+                let scale = x_advance.length().max(y_advance.length()) as f32;
                 let stroke_props = StrokeProps {
-                    // TODO: Make dependent on transform?
-                    line_width: 0.001,
+                    line_width: if scale > 0.0 { 1.0 / scale } else { 0.001 },
                     line_join: Join::Bevel,
                     line_cap: Cap::Butt,
                     ..Default::default()
                 };
 
-                device.draw_path(
-                    &path,
-                    base_transform,
-                    &paint,
-                    &PathDrawMode::Stroke(stroke_props),
-                );
+                device.draw_path(&path, props.clone(), &DrawMode::Stroke(stroke_props));
             }
         };
     };
@@ -114,50 +111,15 @@ pub(crate) fn stroke_path_impl<'a>(
         return;
     }
 
-    let base_transform = context.get().ctm;
-
-    let stroke_props = context.stroke_props();
-    device.set_soft_mask(context.get().graphics_state.soft_mask.clone());
-    device.set_blend_mode(context.get().graphics_state.blend_mode);
-    let paint = get_paint(context, true);
+    let stroke_props = context.stroke_props().clone();
+    let props = context.draw_props(true);
 
     let path = path.unwrap_or(context.path());
-    let draw_mode = PathDrawMode::Stroke(stroke_props);
+    let draw_mode = DrawMode::Stroke(stroke_props);
 
     if let Some(rect) = path_as_rect(path) {
-        device.draw_rect(&rect, base_transform, &paint, &draw_mode);
+        device.draw_rect(&rect, props, &draw_mode);
     } else {
-        device.draw_path(path, base_transform, &paint, &draw_mode);
-    }
-}
-
-pub(crate) fn get_paint<'a>(context: &Context<'a>, is_stroke: bool) -> Paint<'a> {
-    let data = if is_stroke {
-        context.get().stroke_data()
-    } else {
-        context.get().non_stroke_data()
-    };
-
-    if data.color_space.is_pattern() || data.pattern.is_some() {
-        if let Some(mut pattern) = data.pattern {
-            if let Some(tf) = &data.transfer_function {
-                pattern.set_transfer_function(tf.clone());
-            }
-
-            pattern.pre_concat_transform(context.root_transform());
-
-            Paint::Pattern(Box::new(pattern))
-        } else {
-            // Pattern was likely invalid, use transparent paint.
-            Paint::Color(Color::new(ColorSpace::device_gray(), smallvec![0.0], 0.0))
-        }
-    } else {
-        let color = Color::new(data.color_space, data.color, data.alpha);
-
-        if let Some(tf) = &data.transfer_function {
-            Paint::Color(Color::from_rgba(tf.apply(&color.to_rgba())))
-        } else {
-            Paint::Color(color)
-        }
+        device.draw_path(path, props, &draw_mode);
     }
 }

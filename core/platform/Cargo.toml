@@ -1,0 +1,24 @@
+[package]
+name = "chromink-platform"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+image.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The optional Linux backend follows XDG user-dirs.
+[target.'cfg(target_os = "linux")'.dependencies]
+dirs = "7"
+
+# HEIC/HEIF and camera RAW through WIC (system codec extensions).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Imaging", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem", "Win32_System_SystemInformation"] }
+
+[build-dependencies]
+cc = "1"

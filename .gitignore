@@ -1,9 +1,28 @@
+# Cargo 构建产物、依赖缓存、测试输出和平台应用
 /target/
-/node_modules/
-/src-tauri/gen/
-/output/
-/releases/
-/scripts/work/
-*.log
+
+# 本地参考项目与用户设置
+/ref/
+/chromink.ini
+
+# macOS 图标打包和调试文件
+/ui/*.iconset/
+*.dSYM/
+
+# 操作系统与编辑器
 .DS_Store
+._*
+Thumbs.db
+Desktop.ini
 .idea/
+.vscode/
+*.swp
+*.swo
+
+# 临时文件与补丁残留
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+*~

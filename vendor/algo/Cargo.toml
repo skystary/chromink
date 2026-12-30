@@ -1,0 +1,30 @@
+[package]
+name = "chromink-algo"
+edition.workspace = true
+version.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[features]
+gpu = ["dep:wgpu", "dep:pollster"]
+
+[dependencies]
+chromink-platform = { path = "../../core/platform" }
+bytemuck = "1"
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
+imagequant = { path = "../imagequant", default-features = false, features = ["std", "threads"] }
+quantette = { path = "../quantette", default-features = false, features = ["threads"] }
+palette = { version = "0.7.6", default-features = false, features = ["alloc", "libm", "bytemuck"] }
+rayon = "1.10"
+fast_image_resize = { version = "6.1.0", features = ["rayon"] }
+image.workspace = true
+serde.workspace = true
+wgpu = { version = "0.20", optional = true, default-features = false, features = ["wgsl"] }
+pollster = { version = "0.3", optional = true }
+
+# Native GPU backend per platform; wgpu falls back to the CPU path when absent.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { version = "0.20", optional = true, default-features = false, features = ["metal"] }
+[target.'cfg(windows)'.dependencies]
+wgpu = { version = "0.20", optional = true, default-features = false, features = ["dx12"] }

@@ -1,13 +1,31 @@
 [workspace]
-members = ["crates/chromink-core", "src-tauri"]
-default-members = ["crates/chromink-core"]
-exclude = ["vendor/imagequant", "vendor/hayro-interpret", "vendor/quantette"]
+members = ["core/platform", "core", "color", "codec", "vendor/algo", "ui"]
+default-members = ["ui"]
+exclude = ["vendor/hayro-syntax", "vendor/resvg", "vendor/iron-render-cad", "vendor/imagequant", "vendor/hayro-interpret", "vendor/quantette", "vendor/libredwg-sys", "vendor/rav1d"]
 resolver = "2"
 
 [workspace.package]
 version = "0.9.6"
 edition = "2021"
-license = "GPL-3.0-or-later"
+
+# One version per shared crate. `image` only carries pixel types here; format
+# codecs are enabled by chromink-codec alone, and DEFLATE is reached only
+# through chromink-codec's `deflate` module.
+[workspace.dependencies]
+image = { version = "0.25.10", default-features = false }
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
+serde = { version = "1", default-features = false, features = ["derive", "std"] }
+
+# LibreDWG's bundled config.h assumes Windows headers; the vendored copy
+# guards them so it builds on macOS.
+[patch.crates-io]
+hayro-syntax = { path = "vendor/hayro-syntax" }
+resvg = { path = "vendor/resvg" }
+iron-render-cad = { path = "vendor/iron-render-cad" }
+libredwg-sys = { path = "vendor/libredwg-sys" }
+# The published rav1d lacks src/arm/asm-offsets.h, so its NEON assembly
+# cannot build; the vendored copy adds the upstream file.
+rav1d = { path = "vendor/rav1d" }
 
 [profile.release]
 opt-level = "z"
@@ -17,6 +35,14 @@ strip = true
 # Algorithms and path preview: benchmarked throughput; application shell stays small.
 [profile.release.package.chromink-core]
 opt-level = 3
+[profile.release.package.chromink-algo]
+opt-level = 3
+[profile.release.package.chromink-platform]
+opt-level = 3
+[profile.release.package.chromink-codec]
+opt-level = 3
+[profile.release.package.chromink-color]
+opt-level = 3
 [profile.release.package.imagequant]
 opt-level = 3
 [profile.release.package.quantette]
@@ -24,4 +50,51 @@ opt-level = 3
 [profile.release.package.tiny-skia]
 opt-level = 3
 [profile.release.package.tiny-skia-path]
+opt-level = 3
+
+# Optimise decoder loops, keeping container parsing and the UI size-oriented.
+# Package overrides do not propagate from chromink-codec into its dependencies.
+[profile.release.package.rav1d]
+opt-level = 3
+[profile.release.package.jxl-render]
+opt-level = 3
+[profile.release.package.jxl-vardct]
+opt-level = 3
+[profile.release.package.jxl-modular]
+opt-level = 3
+[profile.release.package.jxl-coding]
+opt-level = 3
+[profile.release.package.jxl-color]
+opt-level = 3
+[profile.release.package.jxl-oxide]
+opt-level = 2
+[profile.release.package.jxl-frame]
+opt-level = 2
+[profile.release.package.jxl-bitstream]
+opt-level = 2
+[profile.release.package.jxl-grid]
+opt-level = 2
+[profile.release.package.zlib-rs]
+opt-level = 3
+
+# Raster formats shipped on non-Apple targets. These settings enable no features.
+[profile.release.package.image]
+opt-level = 2
+[profile.release.package.zune-jpeg]
+opt-level = 3
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.image-webp]
+opt-level = 3
+[profile.release.package.tiff]
+opt-level = 2
+[profile.release.package.gif]
+opt-level = 2
+[profile.release.package.weezl]
+opt-level = 3
+[profile.release.package.exr]
+opt-level = 2
+[profile.release.package.hayro-jpeg2000]
 opt-level = 3

@@ -1,0 +1,41 @@
+[package]
+name = "chromink-ui"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "Chromink"
+path = "main.rs"
+
+[dependencies]
+chromink-core = { path = "../core", features = ["gpu"] }
+image.workspace = true
+rfd = "0.15"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = { version = "0.3", features = ["objc2-uniform-type-identifiers", "objc2-quartz-core"] }
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-quartz-core = "0.3"
+block2 = "0.6"
+# Live Photo playback through the system player; no video decoding of our own.
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-quartz-core", "AVPlayer", "AVPlayerItem", "AVPlayerLayer", "AVAnimation", "AVAsset"] }
+objc2-uniform-type-identifiers = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+# Live Photo playback through the Media Foundation media engine.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_UI_WindowsAndMessaging"] }
+# `#[implement]` (the media engine callback) names this crate directly.
+windows-core = "0.62"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# GStreamer is loaded at run time (dlopen); no build-time dependency.
+libc = "0.2"
+
+[build-dependencies]
+cc = "1"

@@ -1,0 +1,60 @@
+[package]
+name = "chromink-codec"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[features]
+default = ["dwg"]
+# Render DWG drawings (LibreDWG, a C build); without it only the preview
+# stored in the file is shown.
+dwg = ["dep:uncad", "dep:iron-render-cad"]
+
+[dependencies]
+chromink-platform = { path = "../core/platform" }
+chromink-color = { path = "../color" }
+hayro-interpret = { path = "../vendor/hayro-interpret", default-features = false }
+image.workspace = true
+hayro-jbig2 = { version = "0.4.0", default-features = false, features = ["std"] }
+# Central-directory parsing only; entry data is inflated by `deflate`.
+zip = { version = "9.6.1", default-features = false }
+flate2.workspace = true
+# Read-only RAR (1.3–7) and 7z decoders; no writers, encryption or recovery.
+rars = { version = "0.13.0", default-features = false }
+sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["bzip2", "deflate", "ppmd"] }
+serde_json = "1"
+libc = "0.2"
+half = "2"
+# AVIF and JPEG XL stay on Apple too: ImageIO reads them from macOS 13 / 14.
+jxl-oxide = { version = "0.12.6", default-features = false, features = ["rayon", "moxcms"] }
+avif-parse = "2.1.0"
+rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+# DWG through LibreDWG (vendored with a macOS config fix, see the workspace
+# patch); drawn by iron-render-cad.
+uncad = { version = "0.18.0", optional = true }
+iron-render-cad = { version = "0.16.0", optional = true }
+
+# rav1d selects the available SIMD kernels at runtime. Windows x64 needs
+# NASM at build time only. Do not force a particular CPU on the whole binary.
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+rav1d = { version = "1.1.0", default-features = false, features = ["asm"] }
+
+[target.'cfg(target_arch = "aarch64")'.dependencies]
+rav1d = { version = "1.1.0", default-features = false, features = ["asm", "asm_arm64_dotprod", "asm_arm64_i8mm"] }
+
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+image = { workspace = true, features = ["png", "jpeg", "webp", "gif", "bmp", "tga", "ico", "exr", "hdr"] }
+tiff = { version = "0.11.3", default-features = false, features = ["deflate", "lzw", "jpeg"] }
+hayro-jpeg2000 = { version = "0.5.0", default-features = false, features = ["std"] }
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+quick-error = "2"
+
+[dev-dependencies]
+image = { workspace = true, features = ["png", "jpeg", "gif", "tiff"] }
+tempfile = "3"
+zip = { version = "9.6.1", default-features = false, features = ["deflate-flate2"] }
+rars = { version = "0.13.0", default-features = false, features = ["write"] }
+sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["compress"] }

@@ -1,50 +1,177 @@
 # Chromink · 描彩
 
-独立发布的 Rust + Tauri 2 位图减色与 SVG 描摹应用。无需安装 Python、ImageMagick、Potrace 或其他图像处理软件；算法来源及许可见 [第三方说明](documentation/THIRD_PARTY.md)。
+原生位图查看、减色与 SVG 描摹应用。macOS 版仅支持 Apple 芯片和 macOS 11 及以上版本，Objective-C 负责 AppKit 窗口、输入事件和 Core Graphics 绘制，Rust 负责界面状态、原生控件绑定和图像处理，不使用 Tauri、WebView 或前端模板。Windows 版以 C 实现 Win32 窗口和 GDI+ 绘制，两端共享 Rust 控制器、界面布局和图像处理。无需安装 Python、ImageMagick、Potrace、Node.js 或其他图像处理软件。
 
-## 使用
+桌面界面保持原有操作方式：图片铺满窗口，自定义标题栏、底部工具栏按钮与状态提示直接浮动在图像上；浏览、编辑、裁剪、透视校正、滤镜和快速分类各有独立工具条。窗口使用原生红黄绿窗口按钮，配置保存在应用同目录的 `chromink.ini`。
 
-空白预览区点击或拖入文件。文件库在左下角展开，面板右下角添加按钮导入更多图片；拖到另一文件或组上组成分组，删除分组只解散分组。支持 PNG、JPEG、BMP、WebP、GIF、多页 TIFF、PNM、TGA、图片 PDF。不支持 SVG、ICO；PDF 只提取实际绘制的图片，忽略文字和其他内容。
+## 浏览
 
-添加或修改参数后自动描摹当前图片。预览支持卷帘比较、滚轮中心缩放、左键拖动，以及双击切换适应窗口和原图大小。Logo 切换矢量结果的白色预览衬底，不修改原图或导出透明度。系统深浅色自动匹配。
+空白预览区点击、`⌘O` 或拖入图片（也可拖入文件夹或 ZIP/RAR/7z 压缩包）即可打开。打开图片后读取所在文件夹，按文件名自然排序，把支持的文件以及 PDF 页、GIF/TIFF/JBIG2 帧排成翻页序列。支持 PNG、JPEG、BMP、WebP、GIF、多页 TIFF、TGA、JPEG 2000、JBIG2、图片 PDF、ICO、JPEG XL、AVIF、HEIC/HEIF、OpenEXR、Radiance HDR、Photoshop PSD/PSB、AutoCAD DWG，以及系统能冲印的相机 RAW（DNG、CR2、CR3、NEF、ARW、RAF、RW2、ORF、PEF 等）。HDR 图片（EXR、HDR、PQ/HLG、带增益图的照片）在支持 EDR 的屏幕上以高动态范围显示，编辑、调整、导出和打印仍使用 8 位 SDR 结果；PSD/PSB 只显示文件保存的合成图，不重新合成图层（保存时未勾选“最大兼容”的文件显示为空白或旧图）；DWG 以白底绘制模型空间预览（长边 4096 像素），暂不支持的实体不显示；macOS 上凡系统 ImageIO 能读的格式都交给系统解码，系统不支持时才使用内置解码器。格式按文件内容识别，扩展名写错也能打开；浏览时照片按 EXIF 方向摆正；进入编辑、裁剪、校正、滤镜后显示文件实际存储的像素方向，不按 EXIF 旋转。PDF 只提取实际绘制的图片。
 
-底部三组胶囊：
+ZIP、RAR（1.3–7）、7z（含 `.cbz`/`.cbr`/`.cb7`）原地读取，不解压到磁盘，只读不写；不支持加密和分卷压缩包。压缩包内图片可以浏览、编辑和导出，但不能删除、移动或标记，保存会写到压缩包旁的新文件。
 
-1. 基础：色数、描摹精度、减色算法、拟色、描摹方式。
-2. 减色：两种 Lloyd 的迭代次数、Vecline 单色阈值与截止亮度；不适用时置灰，其他使用默认值。
-3. 描摹与保存：Potrace 显示过滤、平滑、优化；Vecline 显示 mode、preset、简化、拟合、小区域过滤、合并、渐变。切换描摹方式时替换这组参数。
+- 滚轮：上一张 / 下一张；`←` `→`、`PgUp` `PgDn`、`Home` `End`：翻页。切换图片会保持自适应或物理 1:1 显示模式，窗口尺寸保持不变；只有 `E` 无边框模式会改变窗口大小。
+- `⌘ + 滚轮`：以指针位置为中心缩放；`S` 或双击：铺满窗口与物理 1:1 切换。
+- 标题栏或图片上左键拖动：移动窗口；按住 `Space` 拖动：平移图片；窗口边缘和四角使用系统原生缩放。
+- `F`：全屏；`E`：看图模式无边框显示，窗口缩放到图像显示区域，退出时恢复原尺寸；`T`：窗口置顶。
+- `B`：全窗口图库。图库显示文件夹和图片缩略图，单击文件夹进入，单击图片打开；隐藏项目按钮和上一级按钮位于窗口左上角；`Backspace` 上一级，`Esc` 退出。
+- `A` / `D`：向左 / 向右旋转 90°（只影响查看）。
+- `X`：标记 / 取消标记当前文件；标记图像显示红色边框。`Del`：永久删除当前文件（不进废纸篓）；`⌥X`：永久删除全部标记文件。关闭窗口时若仍有标记，会显示“永久删除并退出 / 保留并退出 / 返回”面板。
+- 实况照片：HEIC/JPEG 旁有同名 MOV 时，底部工具条的“实况”按钮可用，点击后在图片位置静音播放一次，翻页或离开普通模式时停止。由系统 AVFoundation 播放，Windows 版使用 Media Foundation。
+- 按 `I` 或点击右上角信息按钮打开窗口内浮层。面板显示当前文件和页码等浏览信息，并在后台读取文件头、ICC、EXIF 和生成参数。文件没有记录或无法解析的属性会省略。可滚动或复制全部信息，按 `Esc` 或点击外部关闭。
+- `?`：在窗口内浮层查看快捷键列表。右键图片、标题栏或空白处打开“设置 / 关于”菜单。
+- 浏览时鼠标静止且不悬停在按钮或工具条上 1 秒后，红绿灯、标题栏、信息按钮和导出工具条一起淡出；移动鼠标或悬停到控件上恢复。编辑模式的右下角消息按钮显示最近状态和错误。
+- 工具条按钮默认显示参数名，悬停才显示当前值或全部选项；按钮宽度固定，过长的值省略显示。
+- 底部导出工具条：输出格式 `JPEG / PNG / WebP（无损）`、JPEG 质量、最短边缩放、缩放算法、自动色彩、灰度、模糊、文件名后缀、保存、打印、实况。自动色彩、灰度、模糊同时作用于预览、导出和打印。
+- 保存默认覆盖同格式原图（按内容判断格式）；有后缀或格式不同时在源文件旁写 `{原名}{后缀}.{扩展名}`。导出存储像素并保留源文件的 ICC 配置和 EXIF（方向标记原样保留），同格式时再保留文本元数据，并保留修改时间。右键保存按钮可另存为。
+- 打印使用与预览相同的处理结果和系统打印面板；取消打印不会影响图片。
 
-所有触发区为 40 × 40 px。悬停看说明或数值，滚轮修改，点击数字输入，双击恢复默认。色数 1–32，默认 3；描摹精度 0.5–8。
+## 编辑与描摹
 
-减色算法：Median cut、Vecline RGB Wu + 加权 Oklab Lloyd、Oklab Wu + 完整加权 Lloyd。描摹算法：Potrace 1.16 的 Rust 重写及 Vecline 的 Rust 重写；三种减色与两种描摹互相组合。
+`Tab` 进入 / 退出描摹模式。编辑预览左侧为原图、右侧为描摹结果，移动鼠标调整卷帘分界；滚轮缩放，左键拖动平移，双击切换适配与 1:1。
 
-Vecline 模式：曲线、自动、像素矩形、精确轮廓；后两者保留减色后的像素几何，不保证恢复减色前的原图。自动依据原图颜色数与行密度选择矩形或曲线。预设：默认、标志、线稿、海报、照片、细节、清理，采用锁定上游的描摹/预处理设置；应用的色数和减色选择独立保留。更改预设重置关键描摹参数，随后可以微调。没有位图嵌入模式。
+- 两行参数条包含色数、精度、减色算法、拟色、描摹方式、精修次数、斑点、转角、优化、白底预览，以及单色阈值、Vecline 几何模式/预设/容差/拟合/合并/小面积/渐变和 Lloyd 次数。
+- 点击选择类按钮循环选项；数值按钮点击输入数值，滚轮按步进调整，双击重置；开关按钮点击切换。修改后自动重新描摹。
+- 保存按钮左键快速保存 SVG 到 `~/Pictures/chromink`（没有图片文件夹时使用“下载”），右键另存为。裁剪、校正和旋转后的编辑结果会进入 SVG。
+- `⌘Z` / `⇧⌘Z`（或 `⌘Y`）：撤销 / 重做裁剪等编辑步骤；编辑参数随文件保存。
 
-保存按钮左键保存到应用目录下 chromink 文件夹，同名追加编号；右键另存为，默认下载目录。右下角通知汇总错误和保存结果；点击保存消息打开文件位置。启动恢复文件库及每个源文件的一套参数，配置保存在系统临时目录 config.chromink.json。自动预览不写临时 SVG。
+## 裁剪、校正与滤镜
 
-## 命令行
+应用启动后处于普通模式，所有模式退出都回到普通模式。描摹、裁剪、校正、滤镜模式中的修改会被记录：按该模式的快捷键退出或关闭应用时询问是否保存（多张图片一次询问），`Esc` 有选框时清除选框、否则放弃修改直接退出。切换图片不询问，每张图片的修改与撤销历史在本次运行中保留；删除标记单独保存，放弃修改不影响标记。
 
-同一个 EXE 支持无头执行，不启动 WebView：
+- `Y`：进入裁剪。拖动框选，选框可整体移动或拖动八向手柄缩放；`Shift` 正方形，`⌥` 10px 整数吸附；有选框时按 `Y` 裁剪（留在裁剪模式），无选框时按 `Y` 退出裁剪；`Esc` 清除选框，无选框时放弃修改直接退出。应用后的导出和 SVG 使用裁剪后的像素。
+- `R`：透视校正。进入时自动检测四角并显示校正预览；关闭“透视校正”按钮后可在原图上拖动四角，再次开启查看结果；`Z` 撤销角点，再按 `R` 退出，`Esc` 放弃修改退出。保存写入源文件旁的 `{原名}_cor` 副本。
+- `Q`：滤镜模式。六个滤镜按钮（油画、套印、像素、ASCII、蓝线白描、拼贴彩窗）参数默认 0；点击 0 值按钮以常用值开启，滚动滚轮调整，点击已开启按钮输入数值，双击归零。保存按屏幕所见导出 `_flt` 图片（不按 EXIF 旋转，方向标记写为正常）；再次按 `Q` 退出，`Esc` 放弃修改退出。
+- `V`：快速分类。底部 5 个方格；点击空格选择文件夹，点击已设置方格把当前文件移入并显示下一张；右键重新选择文件夹；`Z` 撤销最近一次移动。文件夹设置随配置保存。
 
-```powershell
-& .\Chromink.exe --help | Out-String
-& .\Chromink.exe trace --help | Out-String
-& .\Chromink.exe trace input.png --colors 8 --quantization vecline --tracing vecline --vc-preset logo --output output.svg --json | Out-String
-& .\Chromink.exe schema | Out-String
-```
+## 设置与文件关联
 
-完整接口见 [CLI.md](documentation/CLI.md)。
+macOS 打开“设置”时才向 LaunchServices 查询已关联的格式。勾选格式并点击“应用关联”可设为当前用户的默认打开方式。对取消勾选或需要移除的关联，应用会尝试从系统返回的候选程序中选择其他查看器。JPG 和 JPEG 等共用同一系统类型的扩展名一起切换。
+
+Windows 的“设置”提供系统“默认应用”入口。两端都可以拖入压缩包预览，应用不注册压缩包关联。
 
 ## 构建
 
-需要 Rust 1.96+、Node.js 和 [Tauri 平台构建工具](https://v2.tauri.app/start/prerequisites/)。
+macOS 构建需要 Apple 芯片、macOS 11+、Xcode 命令行工具和 Rust 1.96+。桌面程序只链接系统框架（AppKit、Core Graphics、Core Foundation、Metal 等），不需要 WebView2、Node.js 或 Windows 工具链。
 
-```powershell
-npm ci
-npm run dev
-npm run build
+从仓库根目录运行对应平台的构建脚本。成品直接放在 `target/release/`。
+
+`.cargo/config.toml` 将依赖、构建脚本和增量编译缓存放在 `target/intermediate/`。停止构建后可单独删除该目录，下次构建会重新生成。运行 `cargo clean` 会连同应用和同目录的用户配置一起删除。
+
+| 平台 | 构建命令 | 成品 |
+|---|---|---|
+| macOS | `./build-macos.sh` | `target/release/Chromink-macOS-arm64.app` |
+| Windows | `.\build-windows.cmd` | `target/release/Chromink-Windows-x64.exe` |
+
+构建脚本会把 `THIRD_PARTY_NOTICES.txt` 放到成品旁。macOS 可加 `--run` 构建后打开，或用 `--debug` 输出到 `target/debug/`。应用旁的 `chromink.ini` 是本地用户配置，分发时请排除。
+
+在 Windows 上使用 Rust 的 `x86_64-pc-windows-gnu` 工具链、MinGW-w64（含 GDI+ C 头文件）、libclang 和 NASM 2.14 及以上版本。构建 AVIF 解码器时需能在 PATH 中找到 `nasm`，运行应用无需安装 NASM。默认应用由 Windows 系统设置管理。上文快捷键以 macOS 为准，Windows 上使用 Ctrl 和 Alt 代替 ⌘ 和 ⌥。
+
+macOS 使用 ImageIO 读取系统支持的图片并写入 PNG、JPEG。macOS 11、12 需要 AVIF 后备解码，11–13 需要 JPEG XL 后备解码。无损 WebP 导出仅编译编码模块。低于 11 的系统由应用包最低版本声明阻止启动。
+
+发布构建对编解码热点单独设置 `opt-level = 3`，其余部分按速度和体积选择 `2` 或 `"z"`。AVIF 的 rav1d 按 CPU 能力选择汇编实现，Apple 芯片支持 NEON 路径，Windows x64 支持 SSE 和 AVX 系列路径。
+
+在仓库根目录运行全部工作区测试
+
+```bash
+cargo test --workspace --locked
 ```
 
-Windows GNU 可使用 scripts/build-chromink-windows-gnu.ps1 -LlvmMingwBin C:/tools/llvm-mingw/bin。运行桌面版使用系统 WebView2 Runtime，GNU 发布同时携带 WebView2Loader.dll；无头模式不需要 WebView2。GPU 按设备能力选择并自动回退 CPU，Lloyd 使用并行 CPU。当前提供 Windows x64 便携包；Linux/macOS 需在对应系统构建，尚未实机验证。
+各模块就近维护单元测试。跨模块的浏览、编辑和会话恢复场景放在 `core/controller/tests.rs`，公用样图和异步任务辅助函数放在 `core/tests.rs`。控制器测试使用临时目录中的独立配置，等待后台完成通知。可用 `cargo test --locked -p chromink-core` 单独复测核心功能。
 
-源代码只保留当前运行模块、构建配置、使用文档和许可声明。许可证见 [LICENSE](LICENSE)；算法来源见 [第三方说明](documentation/THIRD_PARTY.md)。
+发布前另用样图在原生窗口验证快捷键、切图、裁剪、置顶、删除和取消打印。删除测试只使用已备份的样图。
+
+GPU 按平台选择 Metal（macOS）、DX12/Vulkan（Windows）或 Vulkan（Linux），能力不足自动回退 CPU，Lloyd 使用并行 CPU。预览、导出和打印共用同一套算法和配置格式。
+
+## 项目架构
+
+### 工作区
+
+```
+./                    Cargo 工作区根目录
+├── .cargo/config.toml 编译缓存位置
+├── build-macos.sh    macOS 构建入口
+├── build-windows.cmd Windows 构建入口
+├── docs/             更新记录、第三方来源与声明
+├── Cargo.toml        workspace：成员、统一依赖版本、release 优化配置
+├── Cargo.lock        依赖版本锁定
+├── README.md         本说明
+├── core/             chromink-core，管理应用状态、工具、后台调度与处理管线
+│   ├── controller/   应用控制器：模式切换、翻页、保存、参数
+│   ├── tools/        工具：描摹、裁剪、校正、滤镜、图库、快速分类
+│   ├── config/       配置文件读写
+│   ├── platform/     chromink-platform，系统服务、图像接口、内存预算与取消信号
+│   └── ops/          图像操作：裁剪、旋转、校正、调整、滤镜、撤销历史
+├── color/            chromink-color：色彩管理，PDF 色彩空间/函数/缓存与 CMYK/ICC 转换；assets/ 为内置色彩配置
+├── codec/            chromink-codec，格式识别、归档读取、编解码和文件信息
+│   └── metadata.rs   只读取文件中明确记录的图像属性、ICC、EXIF 和生成参数
+├── ui/               chromink-ui：桌面前端
+│   ├── macos/        Objective-C 窗口、菜单、参数按钮、事件与 Core Graphics
+│   ├── windows/      C 窗口、消息循环、打印与 GDI+
+│   ├── framework.rs  共享窗口、输入事件、滚轮步进和控件淡出规则
+│   ├── platform.rs   原生窗口服务与控制器的 Host 接口
+│   ├── wake.rs       合并后台通知并唤醒主线程
+│   ├── windows.rs    将 Windows 消息转换成共享事件
+│   ├── app/          输入翻译、视口（缩放平移）、面板，调用 core 并刷新显示
+│   ├── window.rs     macOS 窗口、事件、拖放与画布视图
+│   ├── menu.rs       应用菜单
+│   ├── controls.rs   原生控件：标题栏、工具栏按钮、数值输入、面板
+│   ├── draw.rs       绘图原语
+│   ├── system.rs     分平台实现窗口几何、外观、剪贴板、打印和退出
+│   ├── associations.rs 文件关联与默认应用入口
+│   └── 其余 *.rs     入口、画布、输入、参数定义、配置、平台门面
+└── vendor/           第三方源码与算法适配
+    └── algo/         chromink-algo，减色、描摹、重采样、缩放、预览光栅化和 GPU 内核
+```
+
+跨平台接口和依赖来源见 [平台适配说明](vendor/PLATFORM.md) 与 [第三方说明](docs/THIRD_PARTY.md)。
+
+`ui` 依赖 `core`，`core` 调用 `codec` 和 `algo`。这三者都可以依赖 `core/platform` 下独立编译的 `chromink-platform`。平台层只接收文件路径或内存数据，不需要知道图库、压缩包和控制器的实现。PDF 和 DWG 也能直接使用其中的 ImageIO 接口。
+
+`codec/metadata.rs` 通过文件头和容器中的元数据块读取属性，跳过图像数据，不启动像素解码器。导出时由 `codec/encode.rs` 负责写入方向和保留源文件元数据。切图或关闭信息面板后，旧请求的结果不会覆盖当前内容。
+
+### 控制器与渲染
+
+原生窗口把鼠标、滚轮和键盘输入转换为共享事件，并把平台绘制函数传给画布。共享界面从 `ui/platform.rs` 调用系统服务，系统服务不引用窗口事件入口或应用状态。`ui/framework.rs` 和 `ui/input.rs` 统一处理手势步进、快捷键和控件空闲淡出。前端根据 `core/layout.rs` 布局，通过 `Host` 为控制器提供文件对话框、保存询问、打印和窗口标题。
+
+解码、预览与元数据读取各自使用后台线程，通过 Rust 标准库通道传递任务和结果。后台任务完成时，同一窗口的多条唤醒通知会合并。主线程调用 `Controller::poll` 接收结果并刷新界面。
+
+| 核心模块 | 职责 |
+|---|---|
+| `controller/mod.rs`、`modes.rs` | 管理模式切换、任务结果与提示 |
+| `controller/navigate.rs`、`save.rs` | 打开、翻页、标记、撤销、保存、打印和退出 |
+| `params.rs`、`controller/params.rs` | 定义参数类型、范围与步进，处理输入和重置 |
+| `document.rs`、`file_state.rs`、`marks.rs` | 管理图像像素、每个文件的工具设置、历史与删除标记 |
+| `engine.rs`、`platform/control.rs` | 调度后台任务，控制内存预算和取消 |
+| `pipeline.rs`、`export.rs` | 按工具顺序生成预览和整图输出 |
+| `library.rs`、`storage.rs` | 文件库、临时写入、校验与原子替换 |
+
+### 模式与工具
+
+`core/mode.rs` 注册模式名称、快捷键和工具列表。工具属性决定是否需要图像、追踪修改和摆正显示。
+
+| 模式 | 快捷键 | 工具 |
+|---|---|---|
+| 普通 Normal（启动默认） | — | — |
+| 图库 Gallery | B | gallery |
+| 快速分类 Quick | V | sort |
+| 描摹 Trace | Tab | trace |
+| 裁剪 Crop | Y | crop |
+| 透视校正 Correction | R | correction |
+| 滤镜 Filter | Q | filter |
+
+进入模式时，控制器刷新预览并启动对应工具，例如检测校正四角或加载图库缩略图。裁剪和校正各自管理选区。Esc 优先清除选区，再次按下放弃修改并退出。再次按模式快捷键时，控制器按需询问是否保存。退出时取消后台任务并返回普通模式。
+
+### 图像处理
+
+- `codec/system.rs` 优先使用系统解码器。`codec` 与 PDF 解释器复用 `color` 完成色彩转换。不同系统的解码结果可能略有差异。
+- 描摹使用 `algo::resample`，其他缩放使用 `algo::scale`。预览、导出和打印共用处理管线。透视校正导出在后台执行。
+- macOS 普通浏览时可将线性扩展 sRGB 的半精度 HDR 图像送到 EDR 图层。裁剪和旋转同步应用于 HDR 图层，调色和滤镜使用 SDR 结果。
+- DWG 优先显示内嵌预览，放大、编辑、导出或打印时按需调用 `decode_detail`。实况照片由编解码层匹配视频，再交给系统播放器。
+
+### 待改进项
+
+- PSP 合成图和单图层提取，系统无法解码的 RAW 文件使用内嵌 JPEG 预览。
+- 旧版 macOS 的 HDR 显示、增益图合成、HDR 导出及其他平台的 HDR 显示。
+- DWG 线型、线宽、图纸空间布局和旧版 WMF 预览。
+- 内置 AVIF 的旋转与镜像变换，以及 AVIF、JPEG XL 动画多帧解码。

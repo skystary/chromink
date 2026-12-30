@@ -28,37 +28,36 @@ This crate has one optional feature:
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-#[macro_use]
-mod log;
+pub(crate) use chromink_color::{cache, function};
 
-mod cache;
+pub use chromink_color::pdf as color;
+
 mod context;
 mod convert;
 mod device;
-mod function;
 mod interpret;
 mod ocg;
-mod soft_mask;
 mod types;
 mod x_object;
 
-pub mod color;
 pub mod encode;
 pub mod font;
+pub mod gradient;
 pub mod pattern;
 pub mod shading;
 pub mod util;
 
-pub use cache::CacheKey;
+pub use chromink_color::cache::CacheKey;
+pub use chromink_color::function::{Function, TransferFunction};
 pub use context::*;
 pub use device::*;
-pub use function::Function;
 pub use hayro_cmap;
 pub use hayro_syntax;
 pub use interpret::*;
-pub use soft_mask::*;
+pub use kurbo;
 pub use types::*;
 pub use util::{RectExt, TransformExt};
+pub use x_object::soft_mask::*;
 
 /// A decoded PDF bitmap, without page graphics, fonts or annotations.
 pub enum BitmapData {
@@ -67,6 +66,7 @@ pub enum BitmapData {
     /// Native stencil coverage; callers select the foreground color.
     Stencil(LumaData),
 }
+
 /// Decode one image stream at its original pixel dimensions.
 /// Resource names are resolved in the image's actual page or enclosing Form.
 /// This entry point does not create an interpreter, font loader or drawing device.
@@ -85,12 +85,11 @@ pub fn decode_bitmap<'a>(
         },
         &warnings,
         &cache,
-        false,
         None,
     )?;
     if let Some(mask) = image.decoded_mask(None) {
         return Some(BitmapData::Stencil(mask.luma));
     }
-    let raster = image.decoded_raster(None)?;
+    let raster = image.decoded_image(None)?;
     Some(BitmapData::Raster(raster.image, raster.alpha))
 }

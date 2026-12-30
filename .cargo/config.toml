@@ -1,0 +1,3 @@
+# Keep Cargo's dependency cache outside the flat release directory.
+[build]
+build-dir = "target/intermediate"

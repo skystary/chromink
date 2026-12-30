@@ -1,0 +1,24 @@
+[package]
+name = "chromink-core"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[features]
+gpu = ["chromink-algo/gpu"]
+
+[dependencies]
+chromink-platform = { path = "platform" }
+chromink-algo = { path = "../vendor/algo" }
+chromink-codec = { path = "../codec" }
+tempfile = "3"
+image.workspace = true
+serde.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+image = { workspace = true, features = ["png", "gif"] }
